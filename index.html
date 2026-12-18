@@ -228,14 +228,14 @@ input,select{width:100%;min-height:48px;border:1px solid var(--border);backgroun
 <style>
 @media (min-width:700px){
  body{background:#090909}
- .app{width:min(100%,1200px);padding-bottom:0}
+ .app{width:min(100%,1200px);padding-bottom:96px}
  .header{padding:22px 30px 16px}
  main{padding:26px 34px 34px}
  .quick-grid{grid-template-columns:repeat(4,1fr)}
  .family-grid{grid-template-columns:repeat(5,1fr)}
  #equipmentList,#reservationItems{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
  #equipmentList .item,#reservationItems .item{margin-top:0}
- .bottomnav{position:sticky;left:auto;bottom:auto;transform:none;width:100%;padding:10px 22px;grid-template-columns:repeat(5,1fr)}
+ .bottomnav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,1200px);padding:10px 22px calc(10px + env(safe-area-inset-bottom));grid-template-columns:repeat(5,1fr);box-shadow:0 -8px 24px rgba(0,0,0,.16)}
  .reserve-nav{margin-top:-8px}
 }
 </style><style>
