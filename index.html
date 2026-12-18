@@ -280,7 +280,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--border);backgroun
       <div class="quick-grid">
         <div class="quick-card primary" onclick="go('reservas');startReservation()" role="button" tabindex="0"><div class="icon">＋</div><div>Nova reserva</div><small>Criar para um projeto</small></div>
         <div class="quick-card" onclick="go('equipamentos')" role="button" tabindex="0"><div class="icon">▣</div><div>Equipamentos</div><small>Consultar inventário</small></div>
-        <div class="quick-card" onclick="go('fluxo')" role="button" tabindex="0"><div class="icon">↔</div><div>Operação</div><small>Separação e devolução</small></div>
+        <div class="quick-card" onclick="go('reservas')" role="button" tabindex="0"><div class="icon">↔</div><div>Operações</div><small>Abra uma reserva cadastrada</small></div>
         <div class="quick-card" onclick="go('perfil')" role="button" tabindex="0"><div class="icon">●</div><div>Acesso</div><small>Conexão e perfil</small></div>
       </div>
       <div class="section-title">Reservas próximas</div>
@@ -325,10 +325,8 @@ input,select{width:100%;min-height:48px;border:1px solid var(--border);backgroun
       <div id="reservationHome">
         <div class="section-title">Minhas reservas</div>
         <button class="btn primary full" onclick="startReservation()">+ Nova reserva</button>
-        <div class="section-title">Em uso</div>
-        <div class="card"><span class="chip warn">Em uso</span><h3>Festival na Restinga</h3><p class="muted">10 equipamentos · retorno previsto 02:00</p><button class="btn full" onclick="openFlow('checkout')">Abrir carga</button></div>
-        <div class="section-title">Próximas</div>
-        <div class="card"><span class="chip ok">Próxima</span><h3>Documentário Ventre Livre</h3><p class="muted">Amanhã · 09:00 · 6 equipamentos</p><button class="btn full">Ver reserva</button></div>
+        <div class="section-title">Reservas cadastradas</div>
+        <div id="desktopReservationList"><p class="muted">Entre no Supabase para carregar as reservas reais.</p></div>
       </div>
 
       <div id="reservationWizard" class="hidden">
@@ -337,8 +335,8 @@ input,select{width:100%;min-height:48px;border:1px solid var(--border);backgroun
         </div>
         <div id="step1">
           <div class="section-title">Sobre o trabalho</div>
-          <label>Projeto / trabalho</label><input value="Festival na Restinga">
-          <label>Tipo de trabalho</label><select><option>Trabalho comercial</option><option>Trabalho 300 / apoio</option><option>Projeto Catarse</option><option>Edital</option><option>Ventre Livre</option><option>Uso interno</option><option>Outro</option></select>
+          <label>Projeto / trabalho</label><input id="reservationPurpose" placeholder="Ex.: gravação, evento ou projeto">
+          <label>Tipo de trabalho</label><select id="reservationType"><option>Trabalho comercial</option><option>Trabalho 300 / apoio</option><option>Projeto Catarse</option><option>Edital</option><option>Ventre Livre</option><option>Uso interno</option><option>Outro</option></select>
           <label>Retirada</label><input type="datetime-local"><label>Devolução prevista</label><input type="datetime-local">
           <button class="btn primary full" style="margin-top:16px" onclick="reservationStep(2)">Próximo</button>
         </div>
@@ -368,7 +366,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--border);backgroun
         </div>
         <div id="step4" class="hidden">
           <div class="section-title">Revisar reserva</div>
-          <div class="card"><div class="review-row"><span>Trabalho</span><b>Festival na Restinga</b></div><div class="review-row"><span>Tipo</span><b>Trabalho comercial</b></div><div class="review-row"><span>Carga</span><b id="reviewCount">1 equipamento</b></div></div>
+          <div class="card"><div class="review-row"><span>Trabalho</span><b id="reviewPurpose">—</b></div><div class="review-row"><span>Tipo</span><b id="reviewType">—</b></div><div class="review-row"><span>Carga</span><b id="reviewCount">0 equipamentos</b></div></div>
           <div class="card"><h3 style="margin-top:0">Carga</h3><div id="reviewItems"></div></div>
           <button class="btn primary full" onclick="finishReservation()">Confirmar reserva</button><button class="btn full" style="margin-top:8px" onclick="reservationStep(3)">Voltar</button>
         </div>
@@ -443,48 +441,47 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_8TkD4kT1bNYfcnAhgEp7OQ_fsDh74Ab';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let cloudUser=null,cloudSaving=false;
 function setCloudStatus(m,k='muted'){const e=document.getElementById('cloudStatus');if(!e)return;e.textContent=m;e.className=k==='ok'?'availability':k==='error'?'issue-tag':'muted'}
-function updateCloudUI(){const a=document.getElementById('cloudLogin'),b=document.getElementById('cloudLogout');if(a)a.classList.toggle('hidden',!!cloudUser);if(b)b.classList.toggle('hidden',!cloudUser);if(cloudUser)setCloudStatus('Conectado ao Supabase. Dados reais ativos.','ok');else setCloudStatus('Modo demonstração. Entre para carregar e salvar dados reais.')}
+function updateCloudUI(){const a=document.getElementById('cloudLogin'),b=document.getElementById('cloudLogout');if(a)a.classList.toggle('hidden',!!cloudUser);if(b)b.classList.toggle('hidden',!cloudUser);if(cloudUser)setCloudStatus('Conectado ao Supabase. Dados reais ativos.','ok');else setCloudStatus('Entre para carregar e salvar os dados reais.')}
 async function cloudLogin(){const email=(document.getElementById('cloudEmail')?.value||'').trim(),password=document.getElementById('cloudPassword')?.value||'';if(!email||!password){setCloudStatus('Informe e-mail e senha.','error');return}setCloudStatus('Entrando...');const{data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error){setCloudStatus('Não foi possível entrar: '+error.message,'error');return}cloudUser=data.user;await loadAssetReferences();await loadCloudEquipment();await loadCentralData();updateCloudUI()}
-async function cloudLogout(){await supabaseClient.auth.signOut();cloudUser=null;updateCloudUI();setCloudStatus('Sessão encerrada. Modo demonstração.')}
+async function cloudLogout(){await supabaseClient.auth.signOut();cloudUser=null;allEquipment=[];selected.clear();filterEquipment('');updateCloudUI();setCloudStatus('Sessão encerrada. Faça login para carregar os dados reais.')}
 function relName(x){return Array.isArray(x)?(x[0]?.name||''):(x?.name||'')}
-async function loadCloudEquipment(){if(!cloudUser)return;setCloudStatus('Carregando equipamentos do Supabase...');const{data,error}=await supabaseClient.from('assets').select('id,code,name,status,active,brand,model,serial_number,condition,notes,family_id,category_id,resource_families(name),resource_categories(name)').eq('active',true).order('code');if(error){setCloudStatus('Equipamentos não carregaram: '+error.message,'error');return}const remote=(data||[]).map((x,i)=>({id:i+1,dbId:x.id,code:x.code,name:x.name,family:relName(x.resource_families)||x.code.split('-')[0],cat:relName(x.resource_categories)||'Geral',status:x.status,brand:x.brand||'',model:x.model||'',serial:x.serial_number||'',condition:x.condition||'bom',notes:x.notes||'',familyId:x.family_id,categoryId:x.category_id}));allEquipment=remote;selected=new Set(remote.length?[remote[0].id]:[]);filterEquipment('');setAssetAdminState();setCloudStatus(remote.length+' equipamentos carregados do Supabase.','ok')}
+async function loadCloudEquipment(){if(!cloudUser)return;setCloudStatus('Carregando equipamentos do Supabase...');const{data,error}=await supabaseClient.from('assets').select('id,code,name,status,active,brand,model,serial_number,condition,notes,family_id,category_id,resource_families(name),resource_categories(name)').eq('active',true).order('code');if(error){setCloudStatus('Equipamentos não carregaram: '+error.message,'error');return}const remote=(data||[]).map((x,i)=>({id:i+1,dbId:x.id,code:x.code,name:x.name,family:relName(x.resource_families)||x.code.split('-')[0],cat:relName(x.resource_categories)||'Geral',status:x.status,brand:x.brand||'',model:x.model||'',serial:x.serial_number||'',condition:x.condition||'bom',notes:x.notes||'',familyId:x.family_id,categoryId:x.category_id}));allEquipment=remote;selected=new Set();filterEquipment('');setAssetAdminState();setCloudStatus(remote.length+' equipamentos carregados do Supabase.','ok')}
 function reservationDates(){const a=document.querySelectorAll('#step1 input[type="datetime-local"]'),s=a[0]?.value?new Date(a[0].value):new Date(),d=a[1]?.value?new Date(a[1].value):new Date(s.getTime()+7200000);return{starts_at:s.toISOString(),due_at:d.toISOString()}}
-async function saveReservationToCloud(){if(!cloudUser)return{saved:false};if(cloudSaving)return{saved:false,duplicate:true};cloudSaving=true;const t=reservationDates(),{data:r,error}=await supabaseClient.from('reservations').insert({requested_by:cloudUser.id,responsible_user_id:cloudUser.id,starts_at:t.starts_at,due_at:t.due_at,status:'reservado',purpose:(document.querySelector('#step1 input')?.value||'Reserva sem nome')}).select('id').single();if(error){cloudSaving=false;throw error}const items=allEquipment.filter(x=>selected.has(x.id)&&x.dbId).map(x=>({reservation_id:r.id,asset_id:x.dbId,source:'manual',status:'reservado',starts_at:t.starts_at,due_at:t.due_at}));if(!items.length){await supabaseClient.from('reservations').delete().eq('id',r.id);cloudSaving=false;throw new Error('Nenhum equipamento real selecionado.')}const z=await supabaseClient.from('reservation_items').insert(items);if(z.error){await supabaseClient.from('reservations').delete().eq('id',r.id);cloudSaving=false;throw z.error}cloudSaving=false;return{saved:true,id:r.id}}
+async function saveReservationToCloud(){if(!cloudUser)return{saved:false};if(cloudSaving)return{saved:false,duplicate:true};cloudSaving=true;const t=reservationDates(),{data:r,error}=await supabaseClient.from('reservations').insert({requested_by:cloudUser.id,responsible_user_id:cloudUser.id,starts_at:t.starts_at,due_at:t.due_at,status:'reservado',purpose:(document.getElementById('reservationPurpose')?.value.trim()||'Reserva sem nome')}).select('id').single();if(error){cloudSaving=false;throw error}const items=allEquipment.filter(x=>selected.has(x.id)&&x.dbId).map(x=>({reservation_id:r.id,asset_id:x.dbId,source:'manual',status:'reservado',starts_at:t.starts_at,due_at:t.due_at}));if(!items.length){await supabaseClient.from('reservations').delete().eq('id',r.id);cloudSaving=false;throw new Error('Nenhum equipamento real selecionado.')}const z=await supabaseClient.from('reservation_items').insert(items);if(z.error){await supabaseClient.from('reservations').delete().eq('id',r.id);cloudSaving=false;throw z.error}cloudSaving=false;return{saved:true,id:r.id}}
+function escapeHtmlCentral(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]))}
+function reservationRowCentral(x){const d=new Date(x.starts_at);return '<div class="review-row"><span>'+d.toLocaleDateString('pt-BR')+'<br><small>'+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></span><b>'+escapeHtmlCentral(x.purpose||'Reserva sem nome')+'</b><span class="chip warn">'+escapeHtmlCentral(x.status)+'</span></div>'}
 async function loadCentralData(){
   if(!cloudUser)return;
-  const [assets,reservations,pending,maintenance]=await Promise.all([
+  const [assets,reservations,pending,maintenance,allReservations]=await Promise.all([
     supabaseClient.from('assets').select('id',{count:'exact',head:true}).eq('active',true),
     supabaseClient.from('reservations').select('id,status,starts_at,due_at,purpose').gte('starts_at',new Date().toISOString()).order('starts_at').limit(6),
-    supabaseClient.from('pending_items').select('id',{count:'exact',head:true}).eq('status','aberta'),
-    supabaseClient.from('maintenance_records').select('id',{count:'exact',head:true}).in('status',['aberta','em_andamento'])
+    supabaseClient.from('reservation_items').select('id',{count:'exact',head:true}).eq('status','pendente'),
+    supabaseClient.from('maintenance_cases').select('id',{count:'exact',head:true}).in('status',['aguardando_levar','em_orcamento','orcamento_aprovado','em_conserto','pronto_buscar']),
+    supabaseClient.from('reservations').select('id,status,starts_at,due_at,purpose').order('starts_at',{ascending:false}).limit(20)
   ]);
   document.getElementById('centralEquipmentCount').textContent=assets.count??'0';
   document.getElementById('centralReservationCount').textContent=(reservations.data||[]).length;
   document.getElementById('centralPendingCount').textContent=pending.count??'0';
   document.getElementById('centralMaintenanceCount').textContent=maintenance.count??'0';
   const list=document.getElementById('centralReservations');
-  if(reservations.error){list.innerHTML='<p class="muted">Não foi possível carregar reservas.</p>';return}
-  const rows=reservations.data||[];
-  list.innerHTML=rows.length?rows.map(x=>{const d=new Date(x.starts_at);return '<div class="review-row"><span>'+d.toLocaleDateString('pt-BR')+'<br><small>'+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></span><b>'+(x.purpose||'Reserva sem nome')+'</b><span class="chip warn">'+x.status+'</span></div>'}).join(''):'<p class="muted">Nenhuma reserva próxima.</p>';
+  if(reservations.error)list.innerHTML='<p class="muted">Não foi possível carregar reservas.</p>';
+  else{
+    const rows=reservations.data||[];
+    list.innerHTML=rows.length?rows.map(reservationRowCentral).join(''):'<p class="muted">Nenhuma reserva próxima.</p>';
+  }
+  const fullList=document.getElementById('desktopReservationList');
+  if(fullList){
+    if(allReservations.error)fullList.innerHTML='<p class="muted">Não foi possível carregar as reservas cadastradas.</p>';
+    else{
+      const rows=allReservations.data||[];
+      fullList.innerHTML=rows.length?'<div class="card">'+rows.map(reservationRowCentral).join('')+'</div>':'<p class="muted">Nenhuma reserva cadastrada.</p>';
+    }
+  }
 }
-async function initSupabase(){updateCloudUI();const{data}=await supabaseClient.auth.getSession();cloudUser=data.session?.user||null;if(cloudUser){await loadAssetReferences();await loadCloudEquipment()}updateCloudUI();supabaseClient.auth.onAuthStateChange((_e,s)=>{cloudUser=s?.user||null;updateCloudUI()})}
+async function initSupabase(){updateCloudUI();const{data}=await supabaseClient.auth.getSession();cloudUser=data.session?.user||null;if(cloudUser){await loadAssetReferences();await loadCloudEquipment();await loadCentralData()}updateCloudUI();supabaseClient.auth.onAuthStateChange((_e,s)=>{cloudUser=s?.user||null;updateCloudUI()})}
 
-let allEquipment=[
- {id:1,code:'VID-001',name:'Canon XA10',family:'Vídeo',cat:'Câmeras'},
- {id:2,code:'VID-002',name:'Bateria Canon #1',family:'Vídeo',cat:'Baterias'},
- {id:3,code:'VID-003',name:'Fonte Canon XA10',family:'Vídeo',cat:'Fontes'},
- {id:4,code:'AUD-001',name:'Soundcraft UI24R',family:'Áudio',cat:'Mesas'},
- {id:5,code:'AUD-002',name:'Microfone Shotgun Rode',family:'Áudio',cat:'Microfones'},
- {id:6,code:'AUD-003',name:'Cabo XLR 10 m',family:'Áudio',cat:'Cabos'},
- {id:7,code:'AUD-004',name:'Pedestal de microfone',family:'Áudio',cat:'Pedestais'},
- {id:8,code:'LUZ-001',name:'Kit LED portátil',family:'Luz',cat:'Iluminação'},
- {id:9,code:'INF-001',name:'Notebook Catarse 01',family:'Informática',cat:'Notebooks'},
- {id:10,code:'ACE-001',name:'Extensão 20 m',family:'Acessórios',cat:'Elétrica'},
- {id:11,code:'ACE-002',name:'Régua AC',family:'Acessórios',cat:'Elétrica'},
- {id:12,code:'ACE-003',name:'Sacola Áudio 01',family:'Acessórios',cat:'Bolsas'},
- {id:13,code:'ACE-004',name:'Case pequeno',family:'Acessórios',cat:'Cases'}
-];
-let selected=new Set([1]);
+let allEquipment=[];
+let selected=new Set();
 let currentEquipmentFamily='';
 function syncNav(id,btn){document.querySelectorAll('.navbtn').forEach(n=>n.classList.remove('active'));if(btn)btn.classList.add('active');else{const target=document.querySelector(`.navbtn[data-nav="${id}"]`);if(target)target.classList.add('active')}}
 function go(id,btn){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');syncNav(id,btn);window.scrollTo({top:0,behavior:'smooth'})}
@@ -508,8 +505,8 @@ function searchReservationItems(q){const s=q.toLowerCase();document.getElementBy
 function toggleItem(id){selected.has(id)?selected.delete(id):selected.add(id);const q=document.getElementById('reservationSearch').value;if(q)searchReservationItems(q);else updateLoad()}
 function updateLoad(){const bar=document.getElementById('loadCount'),next=document.getElementById('step2next');if(selected.size){bar.classList.remove('hidden');next.classList.remove('hidden');bar.textContent=`Carga atual: ${selected.size} equipamento${selected.size>1?'s':''} selecionado${selected.size>1?'s':''}`}else{bar.classList.add('hidden');next.classList.add('hidden')}}
 function toggleCheck(row){const c=row.querySelector('.check');c.classList.toggle('on');c.textContent=c.classList.contains('on')?'✓':''}
-function renderReview(){const items=allEquipment.filter(g=>selected.has(g.id));document.getElementById('reviewCount').textContent=`${items.length} equipamento${items.length!==1?'s':''}`;document.getElementById('reviewItems').innerHTML=items.map(g=>`<div class="review-row"><span>${g.code}</span><b>${g.name}</b></div>`).join('')}
-async function finishReservation(){if(cloudUser){if(cloudSaving)return;try{const result=await saveReservationToCloud();await loadCentralData();alert('Reserva salva no Supabase! Próxima etapa: Separação.');document.getElementById('reservationWizard').classList.add('hidden');document.getElementById('reservationHome').classList.remove('hidden');setCloudStatus('Reserva '+result.id.slice(0,8)+' salva no Supabase.','ok')}catch(error){alert('A reserva não foi salva: '+error.message);setCloudStatus('Falha ao salvar reserva: '+error.message,'error')}return}alert('Reserva em modo demonstração. Entre no Perfil para salvar no Supabase.');document.getElementById('reservationWizard').classList.add('hidden');document.getElementById('reservationHome').classList.remove('hidden')}
+function renderReview(){const items=allEquipment.filter(g=>selected.has(g.id));document.getElementById('reviewPurpose').textContent=document.getElementById('reservationPurpose')?.value.trim()||'Sem nome';document.getElementById('reviewType').textContent=document.getElementById('reservationType')?.value||'Não informado';document.getElementById('reviewCount').textContent=items.length+' equipamento'+(items.length!==1?'s':'');document.getElementById('reviewItems').innerHTML=items.map(g=>'<div class="review-row"><span>'+escapeHtmlCentral(g.code)+'</span><b>'+escapeHtmlCentral(g.name)+'</b></div>').join('')}
+async function finishReservation(){if(cloudUser){if(cloudSaving)return;try{const result=await saveReservationToCloud();await loadCentralData();alert('Reserva salva no Supabase! Próxima etapa: Separação.');document.getElementById('reservationWizard').classList.add('hidden');document.getElementById('reservationHome').classList.remove('hidden');setCloudStatus('Reserva '+result.id.slice(0,8)+' salva no Supabase.','ok')}catch(error){alert('A reserva não foi salva: '+error.message);setCloudStatus('Falha ao salvar reserva: '+error.message,'error')}return}alert('Faça login antes de criar uma reserva real.');setCloudStatus('Faça login para salvar a reserva.','error')}
 function setSize(btn,size){document.body.classList.remove('large','xlarge');if(size==='large')document.body.classList.add('large');if(size==='xlarge')document.body.classList.add('xlarge');document.querySelectorAll('.sizebtn').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');try{localStorage.setItem('catarse-size',size)}catch(e){}}
 function setTheme(theme){document.documentElement.setAttribute('data-theme',theme);document.querySelectorAll('.theme-btn').forEach(b=>b.classList.toggle('active',b.dataset.theme===theme));try{localStorage.setItem('catarse-theme',theme)}catch(e){}}
 document.querySelectorAll('.theme-btn').forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.theme)));
