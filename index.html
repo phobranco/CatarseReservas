@@ -511,7 +511,7 @@ function setSize(btn,size){document.body.classList.remove('large','xlarge');if(s
 function setTheme(theme){document.documentElement.setAttribute('data-theme',theme);document.querySelectorAll('.theme-btn').forEach(b=>b.classList.toggle('active',b.dataset.theme===theme));try{localStorage.setItem('catarse-theme',theme)}catch(e){}}
 document.querySelectorAll('.theme-btn').forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.theme)));
 (function init(){
- const h=new Date().getHours(),g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';document.getElementById('periodGreeting').textContent=`${g}, catártico.`;
+ const h=new Date().getHours(),g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',greeting=document.getElementById('periodGreeting');if(greeting)greeting.textContent=`${g}, catártico.`;
  let theme='light',size='normal';try{theme=localStorage.getItem('catarse-theme')||'light';size=localStorage.getItem('catarse-size')||'normal'}catch(e){}
  setTheme(theme);if(size==='large')document.body.classList.add('large');if(size==='xlarge')document.body.classList.add('xlarge');
  document.querySelectorAll('.sizebtn').forEach(b=>b.classList.remove('active'));const map={normal:0,large:1,xlarge:2},btns=document.querySelectorAll('.sizebtn');if(btns[map[size]])btns[map[size]].classList.add('active');
